@@ -1,10 +1,10 @@
+import assert from 'node:assert';
+import fs from 'node:fs';
+import { after, before, test } from 'node:test';
+import { PGlite } from '@electric-sql/pglite';
+import createApp from '../app.js';
+
 process.env.JWT_SECRET = 'only-for-tests';
-const assert = require('node:assert');
-const fs = require('node:fs');
-const path = require('node:path');
-const { after, before, test } = require('node:test');
-const { PGlite } = require('@electric-sql/pglite');
-const createApp = require('../app');
 
 const PASSWORD = 'Str0ng!password';
 const PNG = Buffer.from('\x89PNG\r\n\x1a\nthe rest of the image', 'latin1');
@@ -19,7 +19,7 @@ let server;
 let address;
 
 before(async () => {
-  await db.exec(fs.readFileSync(path.join(__dirname, '../db/schema.sql'), 'utf8'));
+  await db.exec(fs.readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
   server = createApp({ pool: db, storage }).listen(0);
   await new Promise((resolve) => server.once('listening', resolve));
   address = `http://localhost:${server.address().port}`;

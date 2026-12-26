@@ -1,8 +1,8 @@
-const { randomUUID } = require('crypto');
-const bcrypt = require('bcrypt');
-const { GraphQLError } = require('graphql');
-const { createImageToken, createUserToken } = require('../auth');
-const { MAX_IMAGE_BYTES, imageExtension } = require('../images');
+import { randomUUID } from 'node:crypto';
+import bcrypt from 'bcrypt';
+import { GraphQLError } from 'graphql';
+import { createImageToken, createUserToken } from '../auth.js';
+import { MAX_IMAGE_BYTES, imageExtension } from '../images.js';
 
 const SALT_ROUNDS = 10;
 const MAX_IMAGES_PER_USER = 10;
@@ -91,4 +91,4 @@ const resolvers = {
   },
 };
 
-module.exports = resolvers;
+export default resolvers;

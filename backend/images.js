@@ -14,4 +14,4 @@ function imageExtension(data) {
   return null;
 }
 
-module.exports = { MAX_IMAGE_BYTES, contentType, imageExtension };
+export { MAX_IMAGE_BYTES, contentType, imageExtension };
