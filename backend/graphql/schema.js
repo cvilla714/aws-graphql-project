@@ -1,31 +1,36 @@
-const { gql } = require('apollo-server-express');
-
-const typeDefs = gql`
+const typeDefs = `#graphql
   type User {
     id: ID!
     username: String!
     email: String!
   }
 
-  type Photo {
+  type Image {
     id: ID!
-    title: String!
-    imgSrc: String!
+    url: String!
   }
 
   type AuthPayload {
     token: String!
   }
 
+  type UploadResponse {
+    url: String!
+    message: String!
+  }
+
   type Query {
-    users: [User]
-    photos: [Photo]
+    "The user who is signed in"
+    me: User
+    "The images of the user who is signed in, newest first"
+    myImages: [Image!]!
   }
 
   type Mutation {
     addUser(username: String!, email: String!, password: String!): User
-    uploadPhoto(title: String!, imgSrc: String!): Photo
     login(username: String!, password: String!): AuthPayload
+    "Uploads an image sent as base64"
+    uploadImage(file: String!): UploadResponse!
   }
 `;
 

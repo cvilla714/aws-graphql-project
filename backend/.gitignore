@@ -24,3 +24,6 @@ awscliv2.zip
 *.swp
 .vscode/
 .idea/
+
+# Images uploaded while running locally
+uploads/
