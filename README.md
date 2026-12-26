@@ -2,6 +2,8 @@
 
 An app where people register, log in and upload images that only they can see. Built with **Node.js**, **Express**, **GraphQL (Apollo)**, **PostgreSQL** and **React**.
 
+**[Live demo](https://cosmel-node-images.vercel.app)**
+
 ## Features
 
 - **GraphQL API** built with Apollo Server and Express for users, authentication and images.
