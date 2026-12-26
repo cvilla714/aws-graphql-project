@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { gql, useMutation } from '@apollo/client';
-import { Link, useNavigate } from 'react-router-dom'; // useNavigate instead of useHistory
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { errorMessage } from '../graphql/client';
 
 const LOGIN_MUTATION = gql`
   mutation Login($username: String!, $password: String!) {
@@ -11,36 +12,39 @@ const LOGIN_MUTATION = gql`
 `;
 
 const Login = () => {
-  const [username, setUsername] = useState('');
+  const location = useLocation();
+  const [username, setUsername] = useState(location.state?.registered || '');
   const [password, setPassword] = useState('');
-  const navigate = useNavigate(); // Initialize useNavigate
-  const [login, { data, loading, error }] = useMutation(LOGIN_MUTATION);
+  const navigate = useNavigate();
+  const [login, { loading, error, client }] = useMutation(LOGIN_MUTATION);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       const result = await login({ variables: { username, password } });
       localStorage.setItem('token', result.data.login.token);
-      alert('Login Successful!');
-      navigate('/dashboard'); // Use navigate instead of history.push
+      await client.clearStore(); // Forget anything loaded for another user
+      navigate('/dashboard');
     } catch (err) {
-      alert('Login Failed: ' + err.message);
+      // The message is shown under the form
     }
   };
 
   return (
     <div className="form-container">
       <h2>Login</h2>
+      {location.state?.registered && <p role="status">Your account is ready. Please log in.</p>}
       <form onSubmit={handleSubmit}>
-        <input type="text" placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
-        <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        <button type="submit">Login</button>
+        <input type="text" placeholder="Username" aria-label="Username" autoComplete="username" required value={username} onChange={(e) => setUsername(e.target.value)} />
+        <input type="password" placeholder="Password" aria-label="Password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <button type="submit" disabled={loading}>
+          {loading ? 'Loading...' : 'Login'}
+        </button>
       </form>
+      {error && <p className="error" role="alert">{errorMessage(error)}</p>}
       <p>
         Don't have an account? <Link to="/register">Register here</Link>
       </p>
-      {loading && <p>Loading...</p>}
-      {error && <p>Error: {error.message}</p>}
     </div>
   );
 };

@@ -1,57 +1,57 @@
 # Full-Stack Image Upload Application
 
-## Overview
-
-This is a full-stack application built with **Node.js**, **React.js**, **GraphQL**, **Apollo Client**, and **AWS S3**. The project demonstrates key features such as user authentication, image uploads to an S3 bucket, and efficient GraphQL queries and mutations.
-
-## Technologies Used
-- **Backend**: Node.js, Apollo Server, GraphQL, PostgreSQL, AWS S3, bcrypt, JWT
-- **Frontend**: React.js, Apollo Client, React Router
-- **Database**: PostgreSQL
-- **File Storage**: AWS S3
+An app where people register, log in and upload images that only they can see. Built with **Node.js**, **Express**, **GraphQL (Apollo)**, **PostgreSQL** and **React**.
 
 ## Features
 
-### Backend (Node.js + Apollo Server + PostgreSQL + AWS S3)
-- **GraphQL API**: The backend is built with Apollo Server and Express.js, serving a GraphQL schema for users, authentication, and image uploads.
-- **User Authentication**: Users can register, log in, and receive JWT tokens for authentication.
-- **Image Uploads**: Users can upload images via the dashboard, which are then stored in AWS S3 and accessible via a URL.
-- **PostgreSQL Database**: Stores user information and image metadata.
+- **GraphQL API** built with Apollo Server and Express for users, authentication and images.
+- **JWT authentication**, with passwords hashed by bcrypt.
+- **Image uploads** to AWS S3 or Vercel Blob. Only JPEG, PNG, GIF and WebP files up to 3 MB are accepted.
+- **Private gallery**. Images open through signed links that expire after an hour.
 
-### Frontend (React.js + Apollo Client + React Router)
-- **Authentication**: Users can log in and register, with JWT tokens stored in localStorage for authenticated requests.
-- **Image Upload**: Users can upload images from the dashboard, and previews are shown after successful upload.
-- **Routing**: Managed using React Router for navigation between login, registration, and dashboard.
+## Run it locally
 
-## Key Features
+You need Node.js 22 and a PostgreSQL database.
 
-1. **GraphQL API**: Efficient querying and mutation handling for user and image data.
-2. **AWS S3 Integration**: Secure file storage with image URLs returned to the frontend.
-3. **JWT Authentication**: Secure login with token-based authentication.
-4. **Password Hashing**: Secure password storage using bcrypt.
+1. Create `backend/.env`:
 
-## How to Run the Project
+   ```
+   DATABASE_URL=postgres://user:password@localhost:5432/images
+   JWT_SECRET=a-long-random-text
+   ```
 
-### Backend
-1. Clone the repository.
-2. Navigate to the `backend` folder.
-3. Install dependencies:
+2. Start the backend at http://localhost:4000:
+
    ```bash
+   cd backend
    npm install
-   ```
-4. Set up the environment variables in a `.env` file (or use AWS Secrets Manager in production).
-5. Run the backend:
-   ```bash
-   node app.js
-   ```
-
-### Frontend
-1. Navigate to the `frontend` folder.
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Run the frontend:
-   ```bash
+   npm run migrate
    npm start
    ```
+
+3. In a second terminal, start the frontend at http://localhost:3000:
+
+   ```bash
+   cd frontend
+   npm install
+   npm start
+   ```
+
+Images are saved in `backend/uploads` unless a storage service is set up.
+
+## Tests
+
+Run `npm test` in `backend` and in `frontend`. The backend tests use a PostgreSQL that runs in memory.
+
+## Settings
+
+| Variable | Use |
+| --- | --- |
+| `DATABASE_URL` | Required. PostgreSQL address. |
+| `JWT_SECRET` | Required. A long random text that signs the tokens. |
+| `BLOB_STORE_ID` | Set by Vercel when a private Blob store is connected. |
+| `AWS_S3_BUCKET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Optional. Use AWS S3 for the images. |
+
+## Deploy on Vercel
+
+`vercel.json` runs the frontend and the backend as two services at one address. Connect a PostgreSQL database and a private Blob store to the project, and set `JWT_SECRET`. Each deployment creates any missing tables.

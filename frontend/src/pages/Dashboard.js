@@ -1,108 +1,125 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { gql, useMutation } from '@apollo/client';
+import React, { useRef, useState } from 'react';
+import { gql, useApolloClient, useMutation, useQuery } from '@apollo/client';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { jwtDecode } from 'jwt-decode';
+import { errorMessage } from '../graphql/client';
 
-// Define the GraphQL mutation for image upload
-const UPLOAD_IMAGE = gql`
-  mutation uploadImage($file: Upload!, $userId: Int!) {
-    uploadImage(file: $file, userId: $userId) {
+const MAX_IMAGE_MB = 3;
+
+const MY_IMAGES = gql`
+  query MyImages {
+    myImages {
+      id
       url
+    }
+  }
+`;
+
+const UPLOAD_IMAGE = gql`
+  mutation UploadImage($file: String!) {
+    uploadImage(file: $file) {
       message
     }
   }
 `;
 
+// Reads the username from the token, or returns null when the token is missing or has expired
+const signedInUser = () => {
+  try {
+    const { username, exp } = jwtDecode(localStorage.getItem('token'));
+    return exp * 1000 > Date.now() ? username : null;
+  } catch (error) {
+    return null;
+  }
+};
+
 const Dashboard = () => {
-  const [image, setImage] = useState(null);
+  const fileInput = useRef(null);
+  const [preview, setPreview] = useState(null); // The chosen image as a data URL
   const [message, setMessage] = useState('');
-  const [username, setUsername] = useState('');
-  const [preview, setPreview] = useState(null);
-  const [uploadedImageUrl, setUploadedImageUrl] = useState(null); // New state to store the uploaded image URL
+  const [error, setError] = useState('');
+  const client = useApolloClient();
   const navigate = useNavigate();
+  const username = signedInUser();
 
-  const [uploadImage] = useMutation(UPLOAD_IMAGE);
-
-  // Decode the JWT to extract the username when the component loads
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      try {
-        const decoded = jwtDecode(token);
-        setUsername(decoded.username);
-      } catch (error) {
-        console.error('Failed to decode token:', error);
-        setMessage('Invalid token.');
-      }
-    } else {
-      setMessage('No token found. Please login again.');
-    }
-  }, []);
+  const { data, error: imagesError } = useQuery(MY_IMAGES, {
+    skip: !username,
+    fetchPolicy: 'cache-and-network', // Image links expire, so ask for new ones
+  });
+  const [uploadImage, { loading }] = useMutation(UPLOAD_IMAGE, { refetchQueries: [MY_IMAGES] });
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
-    setImage(file);
-    setPreview(URL.createObjectURL(file)); // Show a preview of the selected image
+    setPreview(null);
+    setMessage('');
+    setError('');
+    if (!file) return;
+    if (file.size > MAX_IMAGE_MB * 1024 * 1024) {
+      setError(`Please choose an image smaller than ${MAX_IMAGE_MB} MB.`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => setPreview(reader.result);
+    reader.readAsDataURL(file);
   };
 
   const handleImageUpload = async (e) => {
     e.preventDefault();
-
-    if (!image) {
-      setMessage('Please select an image first.');
-      return;
-    }
-
+    setError('');
     try {
-      const token = localStorage.getItem('token');
-      const decoded = jwtDecode(token);
-      const userId = decoded.userId;
-
-      // Wrap the image in a File object
-      const file = new File([image], image.name, { type: image.type });
-      const response = await uploadImage({
-        variables: {
-          file: file, // Use the wrapped file
-          userId: userId,
-        },
-      });
-
-      if (response.data.uploadImage) {
-        setPreview(response.data.uploadImage.url); 
-        setUploadedImageUrl(response.data.uploadImage.url); // Set the uploaded image URL to state
-        setMessage(response.data.uploadImage.message);
-      }
-    } catch (error) {
-      console.error('Error uploading image:', error);
-      setMessage('Image upload failed.');
+      const response = await uploadImage({ variables: { file: preview.split(',')[1] } });
+      setMessage(response.data.uploadImage.message);
+      setPreview(null);
+      fileInput.current.value = '';
+    } catch (err) {
+      setError(errorMessage(err));
     }
   };
 
   const handleSignOut = () => {
     localStorage.removeItem('token');
+    client.clearStore();
     navigate('/login');
   };
+
+  if (!username) return <Navigate to="/login" replace />;
+
+  const images = data?.myImages || [];
 
   return (
     <div className="dashboard-container">
       <h1>Welcome to your Dashboard, {username}!</h1>
-      <p>This is your personalized space.</p>
+      <p>This is your personalized space. Only you can see your images.</p>
 
       <div className="upload-form">
         <h3>Upload an Image</h3>
         <form onSubmit={handleImageUpload}>
-          <input type="file" onChange={handleImageChange} />
-          {preview && <img src={preview} alt="Image Preview" />}
-          <button type="submit">Upload Image</button>
+          <input
+            ref={fileInput}
+            type="file"
+            aria-label="Image"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            onChange={handleImageChange}
+          />
+          {preview && <img src={preview} alt="Preview" className="preview" />}
+          <button type="submit" disabled={!preview || loading}>
+            {loading ? 'Uploading...' : 'Upload Image'}
+          </button>
         </form>
-        {message && <p>{message}</p>}
-        
-        {/* Show the uploaded image URL */}
-        {uploadedImageUrl && (
-          <div>
-            <p>Image URL: <a href={uploadedImageUrl} target="_blank" rel="noopener noreferrer">{uploadedImageUrl}</a></p>
-          </div>
-        )}
+        {error && <p className="error" role="alert">{error}</p>}
+        {message && <p role="status">{message}</p>}
+
+        <h3>Your images</h3>
+        {imagesError && <p className="error" role="alert">{errorMessage(imagesError)}</p>}
+        {!imagesError && images.length === 0 && <p>You have not uploaded any images yet.</p>}
+        <div className="gallery">
+          {images.map(({ id, url }) => (
+            <a key={id} href={url} target="_blank" rel="noopener noreferrer">
+              <img src={url} alt={`Upload ${id}`} />
+            </a>
+          ))}
+        </div>
       </div>
 
       <button onClick={handleSignOut} className="signout-button">

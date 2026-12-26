@@ -1,55 +1,45 @@
+require('dotenv').config({ quiet: true });
 const express = require('express');
-const { ApolloServer } = require('apollo-server-express');
-const { graphqlUploadExpress } = require('graphql-upload'); // Ensure this is correct
-const cors = require('cors');
+const { ApolloServer } = require('@apollo/server');
+const { expressMiddleware } = require('@as-integrations/express5');
 const typeDefs = require('./graphql/schema');
 const resolvers = require('./graphql/resolvers');
-const { getSecretAndConnect } = require('./config/db'); 
-require('dotenv').config();
+const { readImageToken, readUserToken } = require('./auth');
+const { contentType } = require('./images');
 
-const app = express();
+function createApp({ pool, storage }) {
+  const app = express();
+  app.disable('x-powered-by');
 
-// Use the graphql-upload middleware for handling uploads
-app.use(graphqlUploadExpress({ maxFileSize: 10000000, maxFiles: 1 }));
+  const server = new ApolloServer({ typeDefs, resolvers });
+  server.startInBackgroundHandlingStartupErrorsByLoggingAndFailingAllRequests();
 
-// Add CORS middleware to allow requests from your frontend
-app.use(cors({
-  origin: 'http://54.83.91.201:3000', 
-  credentials: true,
-}));
+  app.use(
+    '/graphql',
+    express.json({ limit: '5mb' }), // An image of 3 MB grows by a third as base64
+    expressMiddleware(server, {
+      context: async ({ req }) => ({ pool, storage, userId: readUserToken(req) }),
+    }),
+  );
 
-async function startServer() {
-  const pool = await getSecretAndConnect();
-
-  if (!pool) {
-    console.error('Database connection failed');
-    process.exit(1);
-  }
-
-  // Set up Apollo Server with schema, resolvers, and context
-  const server = new ApolloServer({
-    typeDefs,
-    resolvers,
-    context: () => ({ pool }),
+  // Opens an image from the signed link that GraphQL returns
+  app.get('/images/:token', async (req, res) => {
+    const imageId = readImageToken(req.params.token);
+    const { rows } = await pool.query('SELECT image_url FROM images WHERE id = $1', [imageId]);
+    const image = rows[0] && (await storage.get(rows[0].image_url));
+    if (!image) {
+      res.status(404).send('This image link is not valid or has expired.');
+      return;
+    }
+    res.set({
+      'Content-Type': contentType(rows[0].image_url),
+      'Cache-Control': 'private, max-age=3600',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.send(image);
   });
 
-  await server.start();
-  server.applyMiddleware({ app });
-
-  // Error handling middleware
-  app.use((err, req, res, next) => {
-    console.error('Error stack:', err.stack); 
-    res.status(500).send('Something went wrong!');
-  });
-
-  const PORT = 4000;
-  const serverUrl = process.env.NODE_ENV === 'production'
-    ? `http://54.83.91.201:${PORT}${server.graphqlPath}`
-    : `http://localhost:${PORT}${server.graphqlPath}`;
-
-  app.listen({ port: PORT }, () => console.log(`🚀 Server ready at ${serverUrl}`));
+  return app;
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-});
+module.exports = createApp;
