@@ -1,11 +1,11 @@
-require('dotenv').config({ quiet: true });
-const express = require('express');
-const { ApolloServer } = require('@apollo/server');
-const { expressMiddleware } = require('@as-integrations/express5');
-const typeDefs = require('./graphql/schema');
-const resolvers = require('./graphql/resolvers');
-const { readImageToken, readUserToken } = require('./auth');
-const { contentType } = require('./images');
+import 'dotenv/config';
+import express from 'express';
+import { ApolloServer } from '@apollo/server';
+import { expressMiddleware } from '@as-integrations/express5';
+import typeDefs from './graphql/schema.js';
+import resolvers from './graphql/resolvers.js';
+import { readImageToken, readUserToken } from './auth.js';
+import { contentType } from './images.js';
 
 function createApp({ pool, storage }) {
   const app = express();
@@ -42,4 +42,4 @@ function createApp({ pool, storage }) {
   return app;
 }
 
-module.exports = createApp;
+export default createApp;

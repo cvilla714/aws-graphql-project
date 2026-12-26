@@ -1,11 +1,11 @@
-const fs = require('fs/promises');
-const path = require('path');
-const { contentType } = require('./images');
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { contentType } from './images.js';
 
 // Each storage has put(name, data) and get(name), which returns null when the file is missing
 
-function s3Storage(bucket) {
-  const { GetObjectCommand, PutObjectCommand, S3Client } = require('@aws-sdk/client-s3');
+async function s3Storage(bucket) {
+  const { GetObjectCommand, PutObjectCommand, S3Client } = await import('@aws-sdk/client-s3');
   const s3 = new S3Client({ region: process.env.AWS_REGION || 'us-east-1' });
 
   return {
@@ -23,8 +23,8 @@ function s3Storage(bucket) {
   };
 }
 
-function vercelBlobStorage() {
-  const blob = require('@vercel/blob');
+async function vercelBlobStorage() {
+  const blob = await import('@vercel/blob');
 
   return {
     put: (name, data) => blob.put(name, data, { access: 'private', contentType: contentType(name) }),
@@ -56,7 +56,7 @@ function folderStorage(folder) {
 function chooseStorage() {
   if (process.env.AWS_S3_BUCKET) return s3Storage(process.env.AWS_S3_BUCKET);
   if (process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN) return vercelBlobStorage();
-  return folderStorage(path.join(__dirname, 'uploads'));
+  return folderStorage(path.join(import.meta.dirname, 'uploads'));
 }
 
-module.exports = chooseStorage();
+export default await chooseStorage();

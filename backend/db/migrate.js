@@ -1,9 +1,8 @@
-const fs = require('fs');
-const path = require('path');
-const pool = require('./pool');
+import fs from 'node:fs';
+import pool from './pool.js';
 
 async function migrate() {
-  await pool.query(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
+  await pool.query(fs.readFileSync(new URL('schema.sql', import.meta.url), 'utf8'));
   await pool.end();
   console.log('Database tables are ready.');
 }

@@ -1,4 +1,4 @@
-const jwt = require('jsonwebtoken');
+import jwt from 'jsonwebtoken';
 
 function secret() {
   if (!process.env.JWT_SECRET) throw new Error('Set the JWT_SECRET environment variable.');
@@ -27,4 +27,4 @@ function readUserToken(req) {
 
 const readImageToken = (token) => verify(token, 'image')?.imageId;
 
-module.exports = { createImageToken, createUserToken, readImageToken, readUserToken };
+export { createImageToken, createUserToken, readImageToken, readUserToken };
